@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Smart File Organizer Pro</title>
+
+<style>
+body{
+    font-family:Arial,sans-serif;
+    background:#f4f4f4;
+    color:black;
+    margin:20px;
+    transition:.3s;
+}
+
+.dark{
+    background:#121212;
+    color:white;
+}
+
+.dark .card{
+    background:#1e1e1e;
+}
+
+h1{
+    text-align:center;
+}
+
+#dropZone{
+    border:3px dashed #666;
+    padding:30px;
+    text-align:center;
+    border-radius:12px;
+    background:white;
+}
+
+.dark #dropZone{
+    background:#1e1e1e;
+}
+
+.card{
+    background:white;
+    padding:15px;
+    border-radius:10px;
+    margin-top:15px;
+}
+
+button{
+    margin:4px;
+    padding:6px 12px;
+    cursor:pointer;
+}
+
+input{
+    padding:8px;
+    width:250px;
+}
+
+ul{
+    padding-left:20px;
+}
+
+.favorite{
+    color:gold;
+    font-weight:bold;
+}
+
+.bar{
+    height:22px;
+    background:#4caf50;
+    margin:5px 0;
+    color:white;
+    padding-left:5px;
+    line-height:22px;
+}
+</style>
+</head>
+<body>
+
+<h1>📂 Smart File Organizer Pro</h1>
+
+<div style="text-align:center;">
+<input id="searchBox" placeholder="Search files...">
+<button onclick="toggleDarkMode()">🌙 Dark Mode</button>
+<button onclick="showLargestFiles()">🏆 Largest Files</button>
+<button onclick="findDuplicates()">🔴 Find Duplicates</button>
+</div>
+
+<br>
+
+<div id="dropZone">
+<h2>Drop Files Here</h2>
+<input type="file" id="fileInput" multiple>
+</div>
+
+<div class="card">
+<h2>📊 Storage Statistics</h2>
+<div id="stats"></div>
+</div>
+
+<div id="results"></div>
+
+<script>
+
+let favorites =
+JSON.parse(localStorage.getItem("favorites")) || [];
+
+const categories = {
+"📄 Documents":[],
+"🖼 Images":[],
+"🎵 Audio":[],
+"🎥 Videos":[],
+"📦 Archives":[],
+"💻 Code":[],
+"📁 Others":[]
+};
+
+function getCategory(file){
+
+let ext=file.name.split('.').pop().toLowerCase();
+
+if(["pdf","doc","docx","txt","ppt","pptx","xls","xlsx"].includes(ext))
+return "📄 Documents";
+
+if(["jpg","jpeg","png","gif","bmp","webp"].includes(ext))
+return "🖼 Images";
+
+if(["mp3","wav","ogg","m4a"].includes(ext))
+return "🎵 Audio";
+
+if(["mp4","avi","mov","mkv","webm"].includes(ext))
+return "🎥 Videos";
+
+if(["zip","rar","7z","tar"].includes(ext))
+return "📦 Archives";
+
+if(["html","css","js","cpp","c","java","py"].includes(ext))
+return "💻 Code";
+
+return "📁 Others";
+}
+
+function organize(files){
+
+for(let key in categories)
+categories[key]=[];
+
+[...files].forEach(file=>{
+categories[getCategory(file)].push(file);
+});
+
+render();
+}
+
+function toggleFavorite(name){
+
+if(favorites.includes(name))
+favorites=favorites.filter(x=>x!==name);
+else
+favorites.push(name);
+
+localStorage.setItem(
+"favorites",
+JSON.stringify(favorites)
+);
+
+render();
+}
+
+function render(){
+
+const search =
+document.getElementById("searchBox")
+.value
+.toLowerCase();
+
+const results =
+document.getElementById("results");
+
+results.innerHTML="";
+
+let stats={};
+
+for(let category in categories){
+
+stats[category]=0;
+
+let html="";
+
+categories[category]
+.forEach(file=>{
+
+stats[category]+=file.size;
+
+if(
+!file.name
+.toLowerCase()
+.includes(search)
+) return;
+
+let fav =
+favorites.includes(file.name)
+? "⭐"
+: "☆";
+
+html+=`
+<li>
+${fav}
+${file.name}
+(${(file.size/1024).toFixed(1)} KB)
+
+<button onclick="toggleFavorite('${file.name}')">
+Favorite
+</button>
+</li>
+`;
+
+});
+
+let div=document.createElement("div");
+div.className="card";
+
+div.innerHTML=
+`<h2>${category}</h2>
+<ul>${html}</ul>`;
+
+results.appendChild(div);
+}
+
+drawStats(stats);
+}
+
+function drawStats(stats){
+
+let total=0;
+
+for(let c in stats)
+total+=stats[c];
+
+let html="";
+
+for(let c in stats){
+
+if(total===0) continue;
+
+let pct=
+((stats[c]/total)*100)
+.toFixed(1);
+
+html+=`
+<div>
+${c}
+<div class="bar"
+style="width:${pct}%;">
+${pct}%
+</div>
+</div>
+`;
+}
+
+document
+.getElementById("stats")
+.innerHTML=html;
+}
+
+function showLargestFiles(){
+
+let all=[];
+
+for(let c in categories)
+all.push(...categories[c]);
+
+all.sort((a,b)=>b.size-a.size);
+
+let text=
+all.slice(0,10)
+.map(f=>
+`${f.name}
+${(f.size/1024/1024).toFixed(2)} MB`
+)
+.join("\n\n");
+
+alert(
+text || "No files loaded."
+);
+}
+
+function findDuplicates(){
+
+let seen={};
+let duplicates=[];
+
+for(let c in categories){
+
+categories[c]
+.forEach(file=>{
+
+let key =
+file.name +
+file.size;
+
+if(seen[key])
+duplicates.push(file.name);
+
+seen[key]=true;
+
+});
+
+}
+
+if(duplicates.length===0)
+alert("No duplicates found!");
+
+else
+alert(
+"Duplicates:\n\n"+
+duplicates.join("\n")
+);
+}
+
+function toggleDarkMode(){
+
+document.body
+.classList
+.toggle("dark");
+
+}
+
+document
+.getElementById("searchBox")
+.addEventListener(
+"input",
+render
+);
+
+document
+.getElementById("fileInput")
+.addEventListener(
+"change",
+e=>organize(e.target.files)
+);
+
+const dropZone =
+document.getElementById("dropZone");
+
+dropZone.addEventListener(
+"dragover",
+e=>{
+e.preventDefault();
+}
+);
+
+dropZone.addEventListener(
+"drop",
+e=>{
+e.preventDefault();
+organize(
+e.dataTransfer.files
+);
+}
+);
+
+</script>
+
+</body>
+</html>
